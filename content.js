@@ -19,10 +19,14 @@ function createCat() {
     zIndex: '2147483647',
     cursor: 'grab',
     userSelect: 'none',
-    animation: 'catBreathe 3s ease-in-out infinite'
+    pointerEvents: 'auto',
+    animation: 'catBreathe 3s ease-in-out infinite',
+    margin: '0',
+    padding: '0',
+    border: 'none',
+    display: 'block'
   });
 
-  // Göz kırpma
   setInterval(() => {
     if (!isDragging && isVisible) {
       cat.src = BLINK_IMG;
@@ -30,12 +34,10 @@ function createCat() {
     }
   }, 4000);
 
-  // Sürükle-bırak
   cat.addEventListener('mousedown', startDrag);
   document.addEventListener('mousemove', onDrag);
   document.addEventListener('mouseup', endDrag);
 
-  // Sevilme (tıklama)
   cat.addEventListener('click', () => {
     if (!isDragging) {
       cat.style.transform = 'rotate(5deg) scale(1.05)';
@@ -71,7 +73,6 @@ function endDrag() {
   catElement.style.animation = 'catBreathe 3s ease-in-out infinite';
 }
 
-// CSS animasyonları enjekte et
 const style = document.createElement('style');
 style.textContent = `
   @keyframes catBreathe {
@@ -81,7 +82,6 @@ style.textContent = `
 `;
 document.head.appendChild(style);
 
-// Mesaj dinleyici
 chrome.runtime.onMessage.addListener((msg) => {
   if (msg.action === 'toggleCat') {
     if (!catElement) catElement = createCat();
