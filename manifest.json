@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "Web Cat Companion",
+  "version": "0.1.0",
+  "description": "A cute cat that lives on your web pages",
+  "permissions": ["activeTab"],
+  "action": {
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "css": ["popup.css"]
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["assets/*"],
+      "matches": ["<all_urls>"]
+    }
+  ]
+}
