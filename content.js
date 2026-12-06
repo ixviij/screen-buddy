@@ -89,6 +89,15 @@ function createCat() {
       0%, 100% { transform: scaleY(1) scale(1); }
       50% { transform: scaleY(1.01) scale(1.005); }
     }
+    /* Taima modunda hafif sallanma */
+    #web-cat-companion.dragging {
+      animation: webCatSwing 0.5s ease-in-out infinite;
+      transform-origin: center top;
+    }
+    @keyframes webCatSwing {
+      0%, 100% { transform: rotate(-3deg); }
+      50% { transform: rotate(3deg); }
+    }
   `;
   root.appendChild(style);
 
@@ -180,7 +189,8 @@ function createCat() {
       dragOffsetY = downY - rect.top;
       catElement.cat.style.cursor = 'grabbing';
       catElement.cat.src = CARRIED_IMG;
-      catElement.cat.style.animation = 'none';
+      // Tasima modunda hafif sallanma animasyonu (CSS class ile)
+      catElement.cat.classList.add('dragging');
     }
     catElement.wrapper.style.left = (e.clientX - dragOffsetX) + 'px';
     catElement.wrapper.style.top = (e.clientY - dragOffsetY) + 'px';
@@ -197,7 +207,8 @@ function createCat() {
       if (catElement) {
         catElement.cat.style.cursor = 'grab';
         catElement.cat.src = SIT_IMG;
-        catElement.cat.style.animation = 'webCatBreathe 3s ease-in-out infinite';
+        // Sallanma animasyonunu kapat: nefes alma geri donsun
+        catElement.cat.classList.remove('dragging');
       }
     } else {
       // Hareket esigi asilmadi: bu bir tiklamaydi -> aninda sev
