@@ -3,7 +3,7 @@
   "name": "Web Cat Companion",
   "version": "0.1.0",
   "description": "A cute cat that lives on your web pages",
-  "permissions": ["activeTab"],
+  "permissions": ["activeTab", "storage"],
   "action": {
     "default_popup": "popup.html"
   },

@@ -4,6 +4,25 @@ let isDragging = false;
 let dragOffsetX = 0;
 let dragOffsetY = 0;
 
+const SIZE_PRESETS = { small: 96, default: 128, large: 176 };
+let settings = { character: 'cat', sizeMode: 'default', customSize: 128 };
+
+function resolvePx() {
+  return settings.sizeMode === 'custom'
+    ? settings.customSize
+    : (SIZE_PRESETS[settings.sizeMode] || SIZE_PRESETS.default);
+}
+
+function applySettings(newSettings) {
+  if (!newSettings) return;
+  settings = Object.assign({}, settings, newSettings);
+  if (catElement) {
+    const px = resolvePx() + 'px';
+    catElement.wrapper.style.width = px;
+    catElement.wrapper.style.height = px;
+  }
+}
+
 const SIT_IMG = chrome.runtime.getURL('assets/cat-sit.png');
 const BLINK_IMG = chrome.runtime.getURL('assets/cat-blink.png');
 const CARRIED_IMG = chrome.runtime.getURL('assets/cat-carried.png');
@@ -75,6 +94,9 @@ function createCat() {
 
   const wrapper = document.createElement('div');
   wrapper.id = 'web-cat-wrapper';
+  const startPx = resolvePx() + 'px';
+  wrapper.style.width = startPx;
+  wrapper.style.height = startPx;
 
   const cat = document.createElement('img');
   cat.src = SIT_IMG;
@@ -207,10 +229,23 @@ function endDrag() {
   catElement.cat.style.animation = 'webCatBreathe 3s ease-in-out infinite';
 }
 
-chrome.runtime.onMessage.addListener((msg) => {
+// Load persisted settings (character, size) saved from the popup.
+chrome.storage.local.get(['screenBuddySettings'], (res) => {
+  if (res && res.screenBuddySettings) {
+    settings = Object.assign(settings, res.screenBuddySettings);
+  }
+});
+
+chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg.action === 'toggleCat') {
+    applySettings(msg.settings);
     if (!catElement) catElement = createCat();
     isVisible = !isVisible;
     catElement.host.style.display = isVisible ? 'block' : 'none';
+    sendResponse({ visible: isVisible });
+  } else if (msg.action === 'updateSettings') {
+    applySettings(msg.settings);
+    sendResponse({ ok: true });
   }
+  return true;
 });

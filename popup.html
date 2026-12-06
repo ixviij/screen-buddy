@@ -1,13 +1,50 @@
 <!DOCTYPE html>
-<html lang="tr">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
   <div class="container">
-    <h1>🐱 Web Cat</h1>
-    <button id="toggle-btn">Kediyi Göster</button>
+    <h1>Screen-Buddy</h1>
+
+    <section class="section">
+      <div class="section-title">Character</div>
+      <div class="char-grid">
+        <button type="button" class="char-card selected" data-character="cat" aria-label="Cat">
+          <img src="assets/cat-sit.png" alt="Cat">
+          <span>Cat</span>
+        </button>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-title">Size</div>
+      <div class="size-options">
+        <label class="size-option">
+          <input type="radio" name="size" value="small">
+          <span>Small</span>
+        </label>
+        <label class="size-option">
+          <input type="radio" name="size" value="default" checked>
+          <span>Default</span>
+        </label>
+        <label class="size-option">
+          <input type="radio" name="size" value="large">
+          <span>Large</span>
+        </label>
+        <label class="size-option">
+          <input type="radio" name="size" value="custom">
+          <span>Custom</span>
+        </label>
+      </div>
+      <div class="custom-size" id="custom-size-row" hidden>
+        <input type="range" id="size-slider" min="64" max="256" step="4" value="128">
+        <span id="size-value">128 px</span>
+      </div>
+    </section>
+
+    <button id="toggle-btn">Show Cat</button>
   </div>
   <script src="popup.js"></script>
 </body>
