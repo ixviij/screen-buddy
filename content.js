@@ -99,26 +99,74 @@ function createCat() {
   // Sürükle-bırak
   cat.addEventListener('mousedown', startDrag);
 
-  // Sevilme: tıklayınca veya fare üzerinde hareket edince petting görseli gösterilir
-  const showPetting = () => {
+  // Sevilme davranisi:
+  // - Tiklama her zaman aninda calisir.
+  // - Uzerine gelince/gzince hemen degil, once imlec kedinin uzerinde
+  //   1 saniye bekledikten ("uizerinde biraz gezindikten") sonra calisir.
+  // - Fare uzerinde kaldigi surece petting gorunmeye devam eder.
+  // - Fare ayrildiktan 1.5 saniye sonra oturma pozuna doner.
+  let mouseInside = false;
+  let dwellTimer = null;
+  let dwellArmed = false; // 1 sn bekleme tamamlandi mi?
+
+  const startPetting = () => {
     if (isDragging || !isVisible) return;
-    if (Date.now() < petCooldownUntil) return;
     isPetted = true;
     cat.src = PETTING_IMG;
-    clearTimeout(petHideTimer);
-    petHideTimer = setTimeout(() => {
-      if (!isDragging) {
-        isPetted = false;
-        cat.src = SIT_IMG;
-        // Sonraki okşama için kısa bekleme: böylece göz kırpma devam edebilir
-        petCooldownUntil = Date.now() + 3500;
-      }
-    }, 3000);
+    clearTimeout(petHideTimer); // gizleme sayaci iptal: fare uzerindeyken gorunur kalir
   };
 
-  cat.addEventListener('click', showPetting);
-  cat.addEventListener('mouseenter', showPetting);
-  cat.addEventListener('mousemove', showPetting);
+  const stopPetting = () => {
+    if (isDragging) return;
+    isPetted = false;
+    cat.src = SIT_IMG;
+    // Sonraki okşama için kısa bekleme: böylece göz kırpma devam edebilir
+    petCooldownUntil = Date.now() + 2000;
+  };
+
+  const onMouseEnter = () => {
+    if (isDragging || !isVisible) return;
+    mouseInside = true;
+    dwellArmed = false;
+    clearTimeout(dwellTimer);
+    // 1 saniyelik bekleme: fare hiza gecerse animasyon tetiklenmez
+    dwellTimer = setTimeout(() => {
+      dwellArmed = true;
+      startPetting();
+    }, 1000);
+  };
+
+  const onMouseMove = () => {
+    if (isDragging || !isVisible) return;
+    if (dwellArmed) {
+      // Bekleme tamamlanmis: fare uzerinde gezindikce gorunmeye devam etsin
+      startPetting();
+    } else {
+      // Hareket beklemeyi sifirlasin: "biraz gezindikten sonra" koşulu korunur
+      clearTimeout(dwellTimer);
+      dwellTimer = setTimeout(() => {
+        dwellArmed = true;
+        startPetting();
+      }, 1000);
+    }
+  };
+
+  const onMouseLeave = () => {
+    mouseInside = false;
+    dwellArmed = false;
+    clearTimeout(dwellTimer);
+    // Fare ayrildiktan 1.5 saniye sonra eski haline doner
+    clearTimeout(petHideTimer);
+    petHideTimer = setTimeout(stopPetting, 1500);
+  };
+
+  cat.addEventListener('click', () => {
+    // Tiklama her zaman aninda sevgi gosterir
+    startPetting();
+  });
+  cat.addEventListener('mouseenter', onMouseEnter);
+  cat.addEventListener('mousemove', onMouseMove);
+  cat.addEventListener('mouseleave', onMouseLeave);
 
   return { host, wrapper, cat };
 }
