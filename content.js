@@ -8,15 +8,18 @@ const SIT_IMG = chrome.runtime.getURL('assets/cat-sit.png');
 const BLINK_IMG = chrome.runtime.getURL('assets/cat-blink.png');
 const CARRIED_IMG = chrome.runtime.getURL('assets/cat-carried.png');
 
+// Kedi, gölge DOM (shadow DOM) içinde izole edilir.
+// Böylece hiçbir stil veya eleman ana sayfanın DOM'una sızmaz;
+// Wikipedia / Google gibi sitelerde sayfa düzeni bozulmaz.
 function createCat() {
-  const wrapper = document.createElement('div');
-  wrapper.id = 'web-cat-wrapper';
-  Object.assign(wrapper.style, {
+  const host = document.createElement('div');
+  host.id = 'web-cat-host';
+  Object.assign(host.style, {
     position: 'fixed',
-    bottom: '20px',
-    right: '20px',
-    width: '128px',
-    height: '128px',
+    left: '0',
+    top: '0',
+    width: '0',
+    height: '0',
     zIndex: '2147483647',
     pointerEvents: 'none',
     margin: '0',
@@ -25,25 +28,58 @@ function createCat() {
     overflow: 'visible'
   });
 
+  const root = host.attachShadow({ mode: 'open' });
+
+  // Animasyon stilleri yalnızca gölge ağacı içinde geçerlidir.
+  const style = document.createElement('style');
+  style.textContent = `
+    :host { all: initial; }
+    #web-cat-wrapper {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      width: 128px;
+      height: 128px;
+      z-index: 2147483647;
+      pointer-events: none;
+      margin: 0;
+      padding: 0;
+      border: none;
+      overflow: visible;
+    }
+    #web-cat-companion {
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+      user-select: none;
+      -webkit-user-select: none;
+      pointer-events: auto;
+      animation: webCatBreathe 3s ease-in-out infinite;
+      transform-origin: center bottom;
+      display: block;
+      margin: 0;
+      padding: 0;
+      border: none;
+    }
+    @keyframes webCatBreathe {
+      0%, 100% { transform: scaleY(1) scale(1); }
+      50% { transform: scaleY(1.01) scale(1.005); }
+    }
+  `;
+  root.appendChild(style);
+
+  const wrapper = document.createElement('div');
+  wrapper.id = 'web-cat-wrapper';
+
   const cat = document.createElement('img');
   cat.src = SIT_IMG;
   cat.id = 'web-cat-companion';
-  Object.assign(cat.style, {
-    width: '100%',
-    height: '100%',
-    cursor: 'grab',
-    userSelect: 'none',
-    pointerEvents: 'auto',
-    animation: 'webCatBreathe 3s ease-in-out infinite',
-    transformOrigin: 'center bottom',
-    display: 'block',
-    margin: '0',
-    padding: '0',
-    border: 'none'
-  });
+  cat.alt = '';
+  cat.draggable = false;
 
   wrapper.appendChild(cat);
-  document.body.appendChild(wrapper);
+  root.appendChild(wrapper);
+  document.documentElement.appendChild(host);
 
   // Göz kırpma
   setInterval(() => {
@@ -56,9 +92,7 @@ function createCat() {
   }, 4000);
 
   // Sürükle-bırak
-  cat.addEventListener('mousedown', (e) => startDrag(e, wrapper));
-  document.addEventListener('mousemove', onDrag);
-  document.addEventListener('mouseup', endDrag);
+  cat.addEventListener('mousedown', startDrag);
 
   // Sevilme
   cat.addEventListener('click', () => {
@@ -72,18 +106,20 @@ function createCat() {
     }
   });
 
-  return { wrapper, cat };
+  return { host, wrapper, cat };
 }
 
-function startDrag(e, wrapper) {
+function startDrag(e) {
+  if (!catElement) return;
   isDragging = true;
-  const rect = wrapper.getBoundingClientRect();
+  const rect = catElement.wrapper.getBoundingClientRect();
   dragOffsetX = e.clientX - rect.left;
   dragOffsetY = e.clientY - rect.top;
-  wrapper.style.pointerEvents = 'none';
   catElement.cat.style.cursor = 'grabbing';
   catElement.cat.src = CARRIED_IMG;
   catElement.cat.style.animation = 'none';
+  document.addEventListener('mousemove', onDrag);
+  document.addEventListener('mouseup', endDrag);
   e.preventDefault();
 }
 
@@ -98,28 +134,18 @@ function onDrag(e) {
 function endDrag() {
   if (!isDragging) return;
   isDragging = false;
-  catElement.wrapper.style.pointerEvents = 'none';
+  document.removeEventListener('mousemove', onDrag);
+  document.removeEventListener('mouseup', endDrag);
+  if (!catElement) return;
   catElement.cat.style.cursor = 'grab';
   catElement.cat.src = SIT_IMG;
   catElement.cat.style.animation = 'webCatBreathe 3s ease-in-out infinite';
 }
 
-// Animasyon ve stiller shadow DOM benzeri izolasyon ile
-const style = document.createElement('style');
-style.textContent = `
-  #web-cat-wrapper { all: initial; position: fixed !important; }
-  #web-cat-wrapper * { all: revert; }
-  @keyframes webCatBreathe {
-    0%, 100% { transform: scaleY(1) scale(1); }
-    50% { transform: scaleY(1.01) scale(1.005); }
-  }
-`;
-document.head.appendChild(style);
-
 chrome.runtime.onMessage.addListener((msg) => {
   if (msg.action === 'toggleCat') {
     if (!catElement) catElement = createCat();
     isVisible = !isVisible;
-    catElement.wrapper.style.display = isVisible ? 'block' : 'none';
+    catElement.host.style.display = isVisible ? 'block' : 'none';
   }
 });
