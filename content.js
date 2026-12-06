@@ -118,24 +118,21 @@ function createCat() {
     }
   }, 4000);
 
-  // Sürükle-bırak
-  cat.addEventListener('mousedown', startDrag);
+  // Drag & drop + petting (tek tiklama ile sevme, suruklemek icin basili tutup hareket ettirme)
+  let dragStarted = false; // gercek bir surukleme basladi mi?
+  let downX = 0;
+  let downY = 0;
+  const DRAG_THRESHOLD = 6; // px; bu kadar hareket etmeden tasima moduna gecmez
 
-  // Sevilme davranisi:
-  // - Tiklama her zaman aninda calisir.
-  // - Uzerine gelince/gzince hemen degil, once imlec kedinin uzerinde
-  //   1 saniye bekledikten ("uizerinde biraz gezindikten") sonra calisir.
-  // - Fare uzerinde kaldigi surece petting gorunmeye devam eder.
-  // - Fare ayrildiktan 1.5 saniye sonra oturma pozuna doner.
   let mouseInside = false;
   let dwellTimer = null;
-  let dwellArmed = false; // 1 sn bekleme tamamlandi mi?
+  let dwellArmed = false; // kisa bekleme tamamlandi mi?
 
   const startPetting = () => {
     if (isDragging || !isVisible) return;
     isPetted = true;
     cat.src = PETTING_IMG;
-    clearTimeout(petHideTimer); // gizleme sayaci iptal: fare uzerindeyken gorunur kalir
+    clearTimeout(petHideTimer); // fare uzerindeyken gorunur kalir
   };
 
   const stopPetting = () => {
@@ -146,16 +143,74 @@ function createCat() {
     petCooldownUntil = Date.now() + 2000;
   };
 
+  // Kisa bekleme suresi: fare hizli gecip gitmezse tetiklenmez, ama uzun da degil
+  const armDwell = () => {
+    clearTimeout(dwellTimer);
+    dwellTimer = setTimeout(() => {
+      dwellArmed = true;
+      startPetting();
+    }, 400);
+  };
+
+  const onMouseDown = (e) => {
+    if (!catElement) return;
+    dragStarted = false;
+    downX = e.clientX;
+    downY = e.clientY;
+    document.addEventListener('mousemove', onDrag);
+    document.addEventListener('mouseup', endDrag);
+    e.preventDefault();
+  };
+
+  const onDrag = (e) => {
+    if (!catElement) return;
+    // Esik asilmadan tasima moduna gecme: sade tiklama sevme olmali
+    if (!dragStarted) {
+      if (Math.abs(e.clientX - downX) < DRAG_THRESHOLD &&
+          Math.abs(e.clientY - downY) < DRAG_THRESHOLD) {
+        return;
+      }
+      dragStarted = true;
+      isDragging = true;
+      isPetted = false;
+      clearTimeout(petHideTimer);
+      clearTimeout(dwellTimer);
+      const rect = catElement.wrapper.getBoundingClientRect();
+      dragOffsetX = downX - rect.left;
+      dragOffsetY = downY - rect.top;
+      catElement.cat.style.cursor = 'grabbing';
+      catElement.cat.src = CARRIED_IMG;
+      catElement.cat.style.animation = 'none';
+    }
+    catElement.wrapper.style.left = (e.clientX - dragOffsetX) + 'px';
+    catElement.wrapper.style.top = (e.clientY - dragOffsetY) + 'px';
+    catElement.wrapper.style.right = 'auto';
+    catElement.wrapper.style.bottom = 'auto';
+  };
+
+  const endDrag = () => {
+    document.removeEventListener('mousemove', onDrag);
+    document.removeEventListener('mouseup', endDrag);
+    if (dragStarted && isDragging) {
+      // Gercek surukleme bitti: oturma pozuna don
+      isDragging = false;
+      if (catElement) {
+        catElement.cat.style.cursor = 'grab';
+        catElement.cat.src = SIT_IMG;
+        catElement.cat.style.animation = 'webCatBreathe 3s ease-in-out infinite';
+      }
+    } else {
+      // Hareket esigi asilmadi: bu bir tiklamaydi -> aninda sev
+      startPetting();
+    }
+    dragStarted = false;
+  };
+
   const onMouseEnter = () => {
     if (isDragging || !isVisible) return;
     mouseInside = true;
     dwellArmed = false;
-    clearTimeout(dwellTimer);
-    // 1 saniyelik bekleme: fare hiza gecerse animasyon tetiklenmez
-    dwellTimer = setTimeout(() => {
-      dwellArmed = true;
-      startPetting();
-    }, 1000);
+    armDwell();
   };
 
   const onMouseMove = () => {
@@ -164,12 +219,8 @@ function createCat() {
       // Bekleme tamamlanmis: fare uzerinde gezindikce gorunmeye devam etsin
       startPetting();
     } else {
-      // Hareket beklemeyi sifirlasin: "biraz gezindikten sonra" koşulu korunur
-      clearTimeout(dwellTimer);
-      dwellTimer = setTimeout(() => {
-        dwellArmed = true;
-        startPetting();
-      }, 1000);
+      // Hareket beklemeyi yeniden baslatsin; kisa sure sonra sevme aktif olur
+      armDwell();
     }
   };
 
@@ -182,51 +233,12 @@ function createCat() {
     petHideTimer = setTimeout(stopPetting, 1500);
   };
 
-  cat.addEventListener('click', () => {
-    // Tiklama her zaman aninda sevgi gosterir
-    startPetting();
-  });
+  cat.addEventListener('mousedown', onMouseDown);
   cat.addEventListener('mouseenter', onMouseEnter);
   cat.addEventListener('mousemove', onMouseMove);
   cat.addEventListener('mouseleave', onMouseLeave);
 
   return { host, wrapper, cat };
-}
-
-function startDrag(e) {
-  if (!catElement) return;
-  isDragging = true;
-  // Sürükleme başlarsa okşama durumunu temizle
-  isPetted = false;
-  clearTimeout(petHideTimer);
-  const rect = catElement.wrapper.getBoundingClientRect();
-  dragOffsetX = e.clientX - rect.left;
-  dragOffsetY = e.clientY - rect.top;
-  catElement.cat.style.cursor = 'grabbing';
-  catElement.cat.src = CARRIED_IMG;
-  catElement.cat.style.animation = 'none';
-  document.addEventListener('mousemove', onDrag);
-  document.addEventListener('mouseup', endDrag);
-  e.preventDefault();
-}
-
-function onDrag(e) {
-  if (!isDragging || !catElement) return;
-  catElement.wrapper.style.left = (e.clientX - dragOffsetX) + 'px';
-  catElement.wrapper.style.top = (e.clientY - dragOffsetY) + 'px';
-  catElement.wrapper.style.right = 'auto';
-  catElement.wrapper.style.bottom = 'auto';
-}
-
-function endDrag() {
-  if (!isDragging) return;
-  isDragging = false;
-  document.removeEventListener('mousemove', onDrag);
-  document.removeEventListener('mouseup', endDrag);
-  if (!catElement) return;
-  catElement.cat.style.cursor = 'grab';
-  catElement.cat.src = SIT_IMG;
-  catElement.cat.style.animation = 'webCatBreathe 3s ease-in-out infinite';
 }
 
 // Load persisted settings (character, size) saved from the popup.
