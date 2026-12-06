@@ -7,6 +7,11 @@ let dragOffsetY = 0;
 const SIT_IMG = chrome.runtime.getURL('assets/cat-sit.png');
 const BLINK_IMG = chrome.runtime.getURL('assets/cat-blink.png');
 const CARRIED_IMG = chrome.runtime.getURL('assets/cat-carried.png');
+const PETTING_IMG = chrome.runtime.getURL('assets/cat-petting.png');
+
+let isPetted = false;
+let petHideTimer = null;
+let petCooldownUntil = 0;
 
 // Kedi, gölge DOM (shadow DOM) içinde izole edilir.
 // Böylece hiçbir stil veya eleman ana sayfanın DOM'una sızmaz;
@@ -81,12 +86,12 @@ function createCat() {
   root.appendChild(wrapper);
   document.documentElement.appendChild(host);
 
-  // Göz kırpma
+  // Göz kırpma (kedi sevilirken veya taşınırken çalışmaz)
   setInterval(() => {
-    if (!isDragging && isVisible && cat.src !== CARRIED_IMG) {
+    if (!isDragging && !isPetted && isVisible && cat.src !== CARRIED_IMG) {
       cat.src = BLINK_IMG;
       setTimeout(() => {
-        if (!isDragging && isVisible) cat.src = SIT_IMG;
+        if (!isDragging && !isPetted && isVisible) cat.src = SIT_IMG;
       }, 200);
     }
   }, 4000);
@@ -94,17 +99,26 @@ function createCat() {
   // Sürükle-bırak
   cat.addEventListener('mousedown', startDrag);
 
-  // Sevilme
-  cat.addEventListener('click', () => {
-    if (!isDragging) {
-      cat.style.transition = 'transform 0.15s ease';
-      cat.style.transform = 'rotate(5deg) scale(1.05)';
-      setTimeout(() => {
-        cat.style.transform = '';
-        setTimeout(() => { cat.style.transition = ''; }, 150);
-      }, 300);
-    }
-  });
+  // Sevilme: tıklayınca veya fare üzerinde hareket edince petting görseli gösterilir
+  const showPetting = () => {
+    if (isDragging || !isVisible) return;
+    if (Date.now() < petCooldownUntil) return;
+    isPetted = true;
+    cat.src = PETTING_IMG;
+    clearTimeout(petHideTimer);
+    petHideTimer = setTimeout(() => {
+      if (!isDragging) {
+        isPetted = false;
+        cat.src = SIT_IMG;
+        // Sonraki okşama için kısa bekleme: böylece göz kırpma devam edebilir
+        petCooldownUntil = Date.now() + 3500;
+      }
+    }, 3000);
+  };
+
+  cat.addEventListener('click', showPetting);
+  cat.addEventListener('mouseenter', showPetting);
+  cat.addEventListener('mousemove', showPetting);
 
   return { host, wrapper, cat };
 }
@@ -112,6 +126,9 @@ function createCat() {
 function startDrag(e) {
   if (!catElement) return;
   isDragging = true;
+  // Sürükleme başlarsa okşama durumunu temizle
+  isPetted = false;
+  clearTimeout(petHideTimer);
   const rect = catElement.wrapper.getBoundingClientRect();
   dragOffsetX = e.clientX - rect.left;
   dragOffsetY = e.clientY - rect.top;
